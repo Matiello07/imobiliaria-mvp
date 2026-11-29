@@ -24,8 +24,16 @@ export function isLandListing(property: {
     return isLandType(property.tipo) || (property.area === 0 && (property.areaTerreno ?? 0) > 0);
 }
 
+// Base de cada uso. f_jpg nas prévias: o WhatsApp e o gerador de OG não leem WebP/AVIF/HEIC.
+const BASE_TRANSFORMS = {
+    800: "c_limit,w_800,f_auto,q_auto", // cards
+    1600: "c_limit,w_1600,f_auto,q_auto", // galeria
+    og: "c_fill,g_auto,w_1200,h_630,f_jpg,q_auto", // og:image da página (JPEG leve)
+    ogCard: "c_fill,g_auto,w_600,h_315,f_jpg,q_auto", // fundo do cartão PNG da rota opengraph-image
+} as const;
+
 // Função de Marca D'água (Versão Corrigida: Proporcional)
-export function getWatermarkedImage(url: string | null, width: 800 | 1600 = 800) {
+export function getWatermarkedImage(url: string | null, preset: keyof typeof BASE_TRANSFORMS = 800) {
     if (!url) return null;
     if (!url.includes("cloudinary.com")) return url;
 
@@ -42,7 +50,7 @@ export function getWatermarkedImage(url: string | null, width: 800 | 1600 = 800)
 
     // Transformações encadeadas ("/"): primeiro reduz a foto base (c_limit nunca amplia)
     // e escolhe formato/qualidade (converte HEIC); depois aplica a logo sobre o resultado.
-    const transformation = `c_limit,w_${width},f_auto,q_auto/${watermark}`;
+    const transformation = `${BASE_TRANSFORMS[preset]}/${watermark}`;
 
     // Injeta a transformação na URL do Cloudinary logo após "/upload/"
     return url.replace("/upload/", `/upload/${transformation}/`);

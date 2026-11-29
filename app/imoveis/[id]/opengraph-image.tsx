@@ -1,11 +1,26 @@
 import { ImageResponse } from 'next/og';
 import { prisma } from '@/lib/prisma';
-import { parseFotos } from '@/lib/utils';
+import { getWatermarkedImage, parseFotos } from '@/lib/utils';
 
 export const alt = 'Detalhes do Imóvel - Matiello Imóveis';
-// 800x420: o PNG em 1200x630 passava de 900 KB e o WhatsApp descarta prévias pesadas
-export const size = { width: 800, height: 420 };
+// 600x315: com foto, o PNG em 800x420 chegava a 821 KB e o WhatsApp descarta prévias pesadas.
+// A página só cai nesta rota quando não há foto do Cloudinary (og:image vira JPEG, ver page.tsx).
+export const size = { width: 600, height: 315 };
 export const contentType = 'image/png';
+
+// Foto como data URL. Falha (404, timeout, não imagem) => null e o cartão sai sem foto,
+// em vez de o gerador lançar erro e a rota responder vazio.
+async function loadPhoto(url: string | undefined): Promise<string | null> {
+    if (!url) return null;
+    try {
+        const res = await fetch(url, { signal: AbortSignal.timeout(5000) });
+        const type = res.headers.get('content-type') ?? '';
+        if (!res.ok || !type.startsWith('image/')) return null;
+        return `data:${type};base64,${Buffer.from(await res.arrayBuffer()).toString('base64')}`;
+    } catch {
+        return null;
+    }
+}
 
 // Função auxiliar para formatar moeda (BRL)
 const formatCurrency = (value: number) => {
@@ -37,8 +52,8 @@ export default async function Image({ params }: { params: Promise<{ id: string }
     }
 
     // 2. Processar a imagem principal
-    // Sem foto, fica só a cor de fundo. f_jpg (e não f_auto): o gerador de OG não lê WebP/AVIF/HEIC.
-    const bgImage = parseFotos(property.fotos)[0]?.replace('/upload/', '/upload/c_limit,w_1200,f_jpg,q_auto/');
+    // Sem foto (ou foto inacessível), fica só a cor de fundo.
+    const bgImage = await loadPhoto(getWatermarkedImage(parseFotos(property.fotos)[0] ?? null, 'ogCard') ?? undefined);
 
     const isLocacao = property.finalidade === 'Locação';
     const precoFormatado = formatCurrency(Number(property.preco));
@@ -64,6 +79,8 @@ export default async function Image({ params }: { params: Promise<{ id: string }
                     <img
                         src={bgImage}
                         alt={property.titulo}
+                        width={size.width}
+                        height={size.height}
                         style={{
                             position: 'absolute',
                             top: 0, left: 0,
@@ -83,10 +100,10 @@ export default async function Image({ params }: { params: Promise<{ id: string }
 
                 {/* Conteúdo de Texto (Fica sobre o gradiente) */}
                 <div style={{
-                    padding: '28px 40px',
+                    padding: '20px 28px',
                     display: 'flex',
                     flexDirection: 'column',
-                    gap: '6px',
+                    gap: '4px',
                     color: 'white',
                     position: 'relative', // Z-index implícito maior que o overlay
                     zIndex: 10
@@ -97,9 +114,9 @@ export default async function Image({ params }: { params: Promise<{ id: string }
                         display: 'flex',
                         alignItems: 'center',
                         backgroundColor: isLocacao ? '#ea580c' : '#1d4ed8', // Laranja para locação, Azul para venda
-                        padding: '6px 12px',
+                        padding: '4px 10px',
                         borderRadius: '50px',
-                        fontSize: 16,
+                        fontSize: 12,
                         fontWeight: 700,
                         textTransform: 'uppercase',
                         alignSelf: 'flex-start', // o gerador não entende `fit-content`
@@ -110,7 +127,7 @@ export default async function Image({ params }: { params: Promise<{ id: string }
 
                     {/* Título do Imóvel */}
                     <div style={{
-                        fontSize: 34,
+                        fontSize: 26,
                         fontWeight: 800,
                         lineHeight: 1.1,
                         textShadow: '0 2px 4px rgba(0,0,0,0.5)',
@@ -120,8 +137,8 @@ export default async function Image({ params }: { params: Promise<{ id: string }
                     </div>
 
                     {/* Localização */}
-                    <div style={{ fontSize: 20, opacity: 0.9, display: 'flex', alignItems: 'center', gap: '8px' }}>
-                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="#eaca42" stroke="none">
+                    <div style={{ fontSize: 16, opacity: 0.9, display: 'flex', alignItems: 'center', gap: '6px' }}>
+                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="#eaca42" stroke="none">
                             <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
                             <circle cx="12" cy="10" r="3" fill="white"></circle>
                         </svg>
@@ -132,20 +149,20 @@ export default async function Image({ params }: { params: Promise<{ id: string }
                     <div style={{
                         display: 'flex', // o gerador exige flex quando há mais de um filho
                         alignItems: 'baseline',
-                        fontSize: 44,
+                        fontSize: 32,
                         fontWeight: 900,
                         color: '#eaca42', // Cor dourada
-                        marginTop: '6px',
+                        marginTop: '4px',
                         textShadow: '0 2px 10px rgba(0,0,0,0.5)'
                     }}>
                         {precoFormatado}
-                        {isLocacao && <span style={{ fontSize: 22, color: 'white', marginLeft: '10px' }}>/mês</span>}
+                        {isLocacao && <span style={{ fontSize: 16, color: 'white', marginLeft: '8px' }}>/mês</span>}
                     </div>
                 </div>
 
                 {/* Marca da Imobiliária no canto superior direito */}
-                <div style={{ position: 'absolute', top: 28, right: 28, display: 'flex', alignItems: 'center', gap: '10px', zIndex: 20 }}>
-                    <div style={{ fontSize: 18, fontWeight: 700, color: 'white', textShadow: '0 2px 4px rgba(0,0,0,0.5)' }}>Matiello Imóveis</div>
+                <div style={{ position: 'absolute', top: 20, right: 20, display: 'flex', alignItems: 'center', gap: '10px', zIndex: 20 }}>
+                    <div style={{ fontSize: 14, fontWeight: 700, color: 'white', textShadow: '0 2px 4px rgba(0,0,0,0.5)' }}>Matiello Imóveis</div>
                 </div>
 
             </div>
