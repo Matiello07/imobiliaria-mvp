@@ -2,6 +2,7 @@
 
 import { Copy, Check } from "lucide-react";
 import { useState } from "react";
+import { isLandListing } from "@/lib/utils";
 
 interface PropertyProps {
     titulo: string;
@@ -10,6 +11,8 @@ interface PropertyProps {
     bairro: string;
     quarto: number;
     area: number;
+    areaTerreno?: number | null;
+    tipo?: string;
     id: string;
 }
 
@@ -17,14 +20,18 @@ export function CopySalesTextButton({ property }: { property: PropertyProps }) {
     const [copied, setCopied] = useState(false);
 
     const handleCopy = () => {
+        // Terreno: só a área do terreno, sem contadores residenciais zerados
+        const details = isLandListing(property)
+            ? `📐 ${property.areaTerreno || property.area}m² de terreno`
+            : `📐 ${property.area}m² úteis\n🛏️ ${property.quarto} Quartos`;
+
         // Texto persuasivo automático
         const text = `🏡 *Oportunidade Incrível no ${property.bairro}!*
 
 ✨ *${property.titulo}*
 📍 Localização: ${property.cidade}
 
-📐 ${property.area}m² úteis
-🛏️ ${property.quarto} Quartos
+${details}
 💰 *Valor: ${new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(property.preco)}*
 
 👇 *Veja mais fotos e detalhes aqui:*

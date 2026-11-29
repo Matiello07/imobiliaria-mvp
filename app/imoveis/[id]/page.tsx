@@ -32,7 +32,6 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 
     if (!property) return { title: "Imóvel não encontrado" };
 
-    const capa = property.fotos ? property.fotos.split(";")[0] : "";
     const preco = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(Number(property.preco));
 
     return {
@@ -41,7 +40,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
         openGraph: {
             title: property.titulo,
             description: `Oportunidade em ${property.cidade}: ${preco}`,
-            images: capa ? [capa] : [],
+            // Sem `images`: o Next usa o opengraph-image.tsx desta rota.
         },
     };
 }
@@ -69,6 +68,7 @@ export default async function PropertyPage({ params }: { params: Promise<{ id: s
         banheiro: true,
         garagem: true,
         area: true,
+        areaTerreno: true,
         fotos: true,
         status: true,
         finalidade: true,

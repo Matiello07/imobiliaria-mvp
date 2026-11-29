@@ -1,21 +1,30 @@
 import { NextResponse } from "next/server";
-import { PrismaClient } from "@prisma/client";
-
-const prisma = new PrismaClient();
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
 
 export async function PUT(request: Request) {
   try {
-    const { targetUserId, currentUserId } = await request.json();
+    // 1. Quem está pedindo vem SEMPRE da sessão, nunca do corpo da requisição
+    const session = await getServerSession(authOptions);
 
-    // 1. Verificar se quem está pedindo É ADMIN
-    const requester = await prisma.user.findUnique({
-      where: { id: currentUserId },
-    });
-
-    if (!requester || requester.role !== "ADMIN") {
+    if (!session || session.user.role !== "ADMIN") {
       return NextResponse.json(
         { error: "Apenas administradores podem promover usuários." },
         { status: 403 }
+      );
+    }
+
+    const body: unknown = await request.json();
+    const targetUserId =
+      typeof body === "object" && body !== null && "targetUserId" in body
+        ? body.targetUserId
+        : undefined;
+
+    if (typeof targetUserId !== "string" || !targetUserId) {
+      return NextResponse.json(
+        { error: "Usuário alvo não informado." },
+        { status: 400 }
       );
     }
 
@@ -23,6 +32,7 @@ export async function PUT(request: Request) {
     const updatedUser = await prisma.user.update({
       where: { id: targetUserId },
       data: { role: "ADMIN" },
+      select: { id: true, name: true, email: true, role: true },
     });
 
     return NextResponse.json({
@@ -31,6 +41,7 @@ export async function PUT(request: Request) {
     });
 
   } catch (error) {
+    console.error("Erro ao promover usuário:", error);
     return NextResponse.json(
       { error: "Erro ao promover usuário." },
       { status: 500 }

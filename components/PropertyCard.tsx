@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import Image from "next/image"; // OTIMIZAÇÃO: Importação do componente Image
+import { SafeImage } from "@/components/SafeImage";
 import { MapPin, Bed, Car, Ruler, Bath, Heart } from "lucide-react";
-import { getWatermarkedImage } from "@/lib/utils";
+import { getWatermarkedImage, isLandListing, parseFotos } from "@/lib/utils";
 import { useState, useEffect } from "react";
 
 interface PropertyCardProps {
@@ -21,6 +21,7 @@ interface PropertyCardProps {
     banheiro: number;
     garagem: number;
     area: number;
+    areaTerreno?: number | null;
     fotos: string | null;
     status: string;
     finalidade?: string | null;
@@ -67,8 +68,8 @@ export function PropertyCard({ property }: PropertyCardProps) {
     localStorage.setItem(FAVORITES_KEY, JSON.stringify(newFavorites));
   };
 
-  const capaOriginal = property.fotos ? property.fotos.split(";")[0] : null;
-  const capa = getWatermarkedImage(capaOriginal);
+  const capa = getWatermarkedImage(parseFotos(property.fotos)[0] ?? null);
+  const isLand = isLandListing(property);
 
   const formatCurrency = (value: number) => {
     return new Intl.NumberFormat('pt-BR', {
@@ -93,7 +94,7 @@ export function PropertyCard({ property }: PropertyCardProps) {
           {capa ? (
             // OTIMIZAÇÃO: Uso de next/image com 'fill' para cobrir o container pai
             // O 'sizes' ajuda o navegador a baixar a imagem no tamanho correto para cada dispositivo
-            <Image
+            <SafeImage
               src={capa}
               alt={property.titulo}
               fill
@@ -172,26 +173,32 @@ export function PropertyCard({ property }: PropertyCardProps) {
           </div>
         </div>
 
-        <div className="grid grid-cols-4 gap-2 mb-5 py-3 border-t border-b border-gray-100 dark:border-gray-700">
-          <div className="flex flex-col items-center justify-center text-center">
-            <Bed size={18} className="text-blue-900 dark:text-blue-400 mb-1" />
-            <span className="text-sm font-bold text-gray-700 dark:text-gray-200">{property.quarto}</span>
-            <span className="text-[9px] text-gray-400 uppercase">Quartos</span>
-          </div>
-          <div className="flex flex-col items-center justify-center text-center">
-            <Bath size={18} className="text-blue-900 dark:text-blue-400 mb-1" />
-            <span className="text-sm font-bold text-gray-700 dark:text-gray-200">{property.suites || property.banheiro}</span>
-            <span className="text-[9px] text-gray-400 uppercase">{property.suites ? "Suítes" : "Banh."}</span>
-          </div>
-          <div className="flex flex-col items-center justify-center text-center">
-            <Car size={18} className="text-blue-900 dark:text-blue-400 mb-1" />
-            <span className="text-sm font-bold text-gray-700 dark:text-gray-200">{property.garagem}</span>
-            <span className="text-[9px] text-gray-400 uppercase">Vagas</span>
-          </div>
+        <div className={`grid ${isLand ? "grid-cols-1" : "grid-cols-4"} gap-2 mb-5 py-3 border-t border-b border-gray-100 dark:border-gray-700`}>
+          {!isLand && (
+            <>
+              <div className="flex flex-col items-center justify-center text-center">
+                <Bed size={18} className="text-blue-900 dark:text-blue-400 mb-1" />
+                <span className="text-sm font-bold text-gray-700 dark:text-gray-200">{property.quarto}</span>
+                <span className="text-[9px] text-gray-400 uppercase">Quartos</span>
+              </div>
+              <div className="flex flex-col items-center justify-center text-center">
+                <Bath size={18} className="text-blue-900 dark:text-blue-400 mb-1" />
+                <span className="text-sm font-bold text-gray-700 dark:text-gray-200">{property.suites || property.banheiro}</span>
+                <span className="text-[9px] text-gray-400 uppercase">{property.suites ? "Suítes" : "Banh."}</span>
+              </div>
+              <div className="flex flex-col items-center justify-center text-center">
+                <Car size={18} className="text-blue-900 dark:text-blue-400 mb-1" />
+                <span className="text-sm font-bold text-gray-700 dark:text-gray-200">{property.garagem}</span>
+                <span className="text-[9px] text-gray-400 uppercase">Vagas</span>
+              </div>
+            </>
+          )}
           <div className="flex flex-col items-center justify-center text-center">
             <Ruler size={18} className="text-blue-900 dark:text-blue-400 mb-1" />
-            <span className="text-sm font-bold text-gray-700 dark:text-gray-200">{property.area}</span>
-            <span className="text-[9px] text-gray-400 uppercase">m²</span>
+            <span className="text-sm font-bold text-gray-700 dark:text-gray-200">
+              {isLand ? property.areaTerreno || property.area || "-" : property.area}
+            </span>
+            <span className="text-[9px] text-gray-400 uppercase">{isLand ? "m² terreno" : "m²"}</span>
           </div>
         </div>
 

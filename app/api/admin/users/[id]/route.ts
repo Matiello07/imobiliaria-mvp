@@ -30,7 +30,9 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
     try {
         const user = await prisma.user.update({
             where: { id },
-            data: updateData
+            data: updateData,
+            // Nunca devolver o hash da senha
+            select: { id: true, name: true, email: true, role: true, creci: true, createdAt: true },
         });
         return NextResponse.json(user);
     } catch (error) {

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { isLandType } from "@/lib/utils";
 import { Prisma } from "@prisma/client";
 
 // Tipos para melhor type safety
@@ -103,6 +104,11 @@ export async function GET(request: Request) {
         where.corretorId = userId;
       }
       // Admins veem tudo (nenhum filtro de ID aplicado)
+
+      // Filtro de status só existe no painel: no modo público ele é ignorado
+      if (filters.status && filters.status !== "TODOS") {
+        where.status = filters.status;
+      }
     } else {
       // --- MODO SITE PÚBLICO (Home/Busca) ---
       // Regra: Mostrar apenas imóveis disponíveis para TODOS (mesmo se for corretor logado)
@@ -110,10 +116,6 @@ export async function GET(request: Request) {
     }
 
     // Aplicação dos filtros dinâmicos (Comuns a ambos os modos)
-    if (filters.status && filters.status !== "TODOS") {
-      where.status = filters.status;
-    }
-
     if (filters.tipo && filters.tipo !== "Todos") {
       where.tipo = filters.tipo;
     }
@@ -277,7 +279,13 @@ export async function POST(request: Request) {
       );
     }
 
-    if (propertyData.area <= 0) {
+    // Terreno não tem área útil: aceita area = 0 desde que haja área de terreno
+    const isValidLand =
+      isLandType(propertyData.tipo) &&
+      propertyData.area === 0 &&
+      propertyData.areaTerreno > 0;
+
+    if (propertyData.area <= 0 && !isValidLand) {
       return NextResponse.json(
         { error: "Área deve ser maior que zero" },
         { status: 400 },

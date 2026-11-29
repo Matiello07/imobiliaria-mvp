@@ -5,6 +5,13 @@ import { prisma } from "@/lib/prisma";
 import { loginSchema } from "@/lib/validations";
 import { DEFAULT_USER_PASSWORD } from "@/lib/constants";
 
+// LÓGICA SEM BANCO DE DADOS (ZERO DB CHANGES):
+// a flag é derivada comparando o hash atual com a senha padrão do sistema.
+async function usesDefaultPassword(passwordHash: string): Promise<boolean> {
+  if (!DEFAULT_USER_PASSWORD) return false;
+  return bcrypt.compare(DEFAULT_USER_PASSWORD, passwordHash);
+}
+
 export const authOptions: NextAuthOptions = {
   providers: [
     CredentialsProvider({
@@ -39,30 +46,19 @@ export const authOptions: NextAuthOptions = {
           throw new Error("Credenciais inválidas.");
         }
 
-        // 4. LÓGICA SEM BANCO DE DADOS (ZERO DB CHANGES):
-        // Verifica se a senha atual do usuário é igual à senha padrão do sistema.
-        // Se for igual, marcaremos a flag isDefaultPassword como true.
-        let isDefaultPassword = false;
-
-        if (DEFAULT_USER_PASSWORD) {
-          isDefaultPassword = await bcrypt.compare(
-            DEFAULT_USER_PASSWORD,
-            user.password,
-          );
-        }
-
         return {
           id: user.id,
           name: user.name,
           email: user.email,
           role: user.role,
-          isDefaultPassword: isDefaultPassword, // Passamos a flag para o token
+          // Passamos a flag para o token
+          isDefaultPassword: await usesDefaultPassword(user.password),
         };
       },
     }),
   ],
   callbacks: {
-    async jwt({ token, user, trigger, session }) {
+    async jwt({ token, user, trigger }) {
       // Atualização inicial no login
       if (user) {
         token.id = user.id;
@@ -71,9 +67,21 @@ export const authOptions: NextAuthOptions = {
       }
 
       // Suporte para atualizar a sessão via cliente (update())
-      // Útil quando o usuário acaba de trocar a senha e queremos remover o bloqueio sem relogar
-      if (trigger === "update" && session) {
-        token.isDefaultPassword = session.isDefaultPassword;
+      // Útil quando o usuário acaba de trocar a senha e queremos remover o bloqueio sem relogar.
+      // O payload do cliente é ignorado: a flag é recalculada a partir do banco.
+      if (trigger === "update") {
+        try {
+          const dbUser = await prisma.user.findUnique({
+            where: { id: token.id },
+            select: { password: true },
+          });
+          if (dbUser) {
+            token.isDefaultPassword = await usesDefaultPassword(dbUser.password);
+          }
+        } catch (error) {
+          // Falha momentânea no banco: mantém a flag atual (bloqueio segue) sem derrubar a sessão
+          console.error("Erro ao revalidar a senha padrão:", error);
+        }
       }
 
       return token;

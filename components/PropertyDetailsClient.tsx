@@ -14,7 +14,8 @@ import {
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
-import { getWatermarkedImage } from "@/lib/utils";
+import { getWatermarkedImage, parseFotos } from "@/lib/utils";
+import { SafeImage } from "@/components/SafeImage";
 
 // ============================================================================
 // HELPERS ESTÁTICOS (Evita recriação no render)
@@ -255,12 +256,12 @@ const PropertyGallery = memo(({ fotos, titulo, propertyId }: GalleryProps) => {
 
     // Imagens Processadas
     const rawImage = fotos[currentImageIndex] || "";
-    const displayImage = useMemo(() => getWatermarkedImage(rawImage) || rawImage, [rawImage]);
+    const displayImage = useMemo(() => getWatermarkedImage(rawImage, 1600) || rawImage, [rawImage]);
 
     // Preload da próxima imagem (para UX instantânea)
     const nextIndex = currentImageIndex === fotos.length - 1 ? 0 : currentImageIndex + 1;
     const nextRawImage = fotos[nextIndex];
-    const nextDisplayImage = useMemo(() => getWatermarkedImage(nextRawImage) || nextRawImage, [nextRawImage]);
+    const nextDisplayImage = useMemo(() => getWatermarkedImage(nextRawImage, 1600) || nextRawImage, [nextRawImage]);
 
     // Lógica de Favoritos (Local Storage)
     useEffect(() => {
@@ -325,7 +326,7 @@ const PropertyGallery = memo(({ fotos, titulo, propertyId }: GalleryProps) => {
 
                 {displayImage ? (
                     <>
-                        <Image
+                        <SafeImage
                             src={displayImage}
                             alt={titulo}
                             fill
@@ -381,7 +382,8 @@ const PropertyGallery = memo(({ fotos, titulo, propertyId }: GalleryProps) => {
                                 ${currentImageIndex === index ? 'border-[#eaca42] opacity-100 scale-105' : 'border-transparent opacity-60 hover:opacity-100'}
                             `}
                         >
-                            <Image
+                            <SafeImage
+                                compact
                                 src={getWatermarkedImage(foto) || foto}
                                 alt={`Thumb ${index + 1}`}
                                 fill
@@ -413,7 +415,7 @@ export function PropertyDetailsClient({ property, relatedProperties }: PropertyC
     const { data: session } = useSession();
 
     // Memoização de dados derivados (Evita re-processamento do split no render)
-    const fotos = useMemo(() => property.fotos ? property.fotos.split(";") : [], [property.fotos]);
+    const fotos = useMemo(() => parseFotos(property.fotos), [property.fotos]);
     const featuresList = useMemo(() => property.features ? property.features.split(",") : [], [property.features]);
 
     // Verificações de permissão e regras de negócio
