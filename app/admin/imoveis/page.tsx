@@ -158,7 +158,7 @@ function StatusBadge({ status }: { status: string }) {
 // ============================================================================
 const PropertyRow = React.memo(({ property }: { property: Property }) => (
   <tr className={`
-    transition-colors group border-b border-gray-100 dark:border-gray-700
+    group border-b border-gray-100 dark:border-gray-700
     ${property.destaque ? 'bg-yellow-50/50 dark:bg-yellow-900/10' : 'bg-white dark:bg-gray-800'}
     hover:bg-gray-50 dark:hover:bg-gray-700
   `}>
