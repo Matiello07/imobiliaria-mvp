@@ -14,7 +14,7 @@ import {
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
-import { getWatermarkedImage, parseFotos } from "@/lib/utils";
+import { getWatermarkedImage, isLandListing, parseFotos } from "@/lib/utils";
 import { SafeImage } from "@/components/SafeImage";
 
 // ============================================================================
@@ -416,6 +416,8 @@ export function PropertyDetailsClient({ property, relatedProperties }: PropertyC
 
     // Memoização de dados derivados (Evita re-processamento do split no render)
     const fotos = useMemo(() => parseFotos(property.fotos), [property.fotos]);
+    // Terreno: contador residencial só aparece se for > 0
+    const isLand = isLandListing(property);
     const featuresList = useMemo(() => property.features ? property.features.split(",") : [], [property.features]);
 
     // Verificações de permissão e regras de negócio
@@ -476,7 +478,7 @@ export function PropertyDetailsClient({ property, relatedProperties }: PropertyC
                                     <CheckCircle2 size={14} /> {property.condicaoImovel}
                                 </span>
                             )}
-                            {property.anoConstrucao && (
+                            {property.anoConstrucao > 0 && (
                                 <span className="inline-flex items-center gap-1 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wide">
                                     <Calendar size={14} /> Ano: {property.anoConstrucao}
                                 </span>
@@ -488,44 +490,52 @@ export function PropertyDetailsClient({ property, relatedProperties }: PropertyC
                             <div className="border-b border-gray-100 dark:border-gray-700 pb-8 mb-8">
                                 <h3 className="text-lg font-bold text-gray-800 dark:text-white mb-6">Resumo</h3>
                                 <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
-                                    <div className="flex flex-col items-center justify-center gap-1 text-gray-600 dark:text-gray-300 bg-gray-50 dark:bg-gray-700/30 p-3 rounded-xl text-center">
-                                        <Bed className="text-blue-900 dark:text-blue-400" size={24} />
-                                        <div>
-                                            <span className="block font-bold text-lg text-gray-900 dark:text-white">{property.quarto}</span>
-                                            <span className="text-[10px] uppercase font-semibold text-gray-500">Dormitórios</span>
-                                        </div>
-                                    </div>
-
-                                    <div className="flex flex-col items-center justify-center gap-1 text-gray-600 dark:text-gray-300 bg-gray-50 dark:bg-gray-700/30 p-3 rounded-xl text-center">
-                                        <Bath className="text-blue-900 dark:text-blue-400" size={24} />
-                                        <div>
-                                            <span className="block font-bold text-lg text-gray-900 dark:text-white">{property.suites || 0}</span>
-                                            <span className="text-[10px] uppercase font-semibold text-gray-500">Suítes</span>
-                                        </div>
-                                    </div>
-
-                                    <div className="flex flex-col items-center justify-center gap-1 text-gray-600 dark:text-gray-300 bg-gray-50 dark:bg-gray-700/30 p-3 rounded-xl text-center relative group">
-                                        <Car className="text-blue-900 dark:text-blue-400" size={24} />
-                                        <div>
-                                            <span className="block font-bold text-lg text-gray-900 dark:text-white">{property.garagem}</span>
-                                            <span className="text-[10px] uppercase font-semibold text-gray-500">Vagas</span>
-                                        </div>
-                                        {(property.vagasCobertas > 0 || property.vagasDescobertas > 0 || property.vagasSubsolo) && (
-                                            <div className="absolute bottom-full mb-2 bg-gray-900 text-white text-xs p-2 rounded shadow-lg opacity-0 group-hover:opacity-100 transition-opacity w-max z-10 pointer-events-none">
-                                                {property.vagasCobertas ? `${property.vagasCobertas} Cobertas ` : ''}
-                                                {property.vagasDescobertas ? `| ${property.vagasDescobertas} Descobertas ` : ''}
-                                                {property.vagasSubsolo ? '| Subsolo' : ''}
+                                    {(!isLand || property.quarto > 0) && (
+                                        <div className="flex flex-col items-center justify-center gap-1 text-gray-600 dark:text-gray-300 bg-gray-50 dark:bg-gray-700/30 p-3 rounded-xl text-center">
+                                            <Bed className="text-blue-900 dark:text-blue-400" size={24} />
+                                            <div>
+                                                <span className="block font-bold text-lg text-gray-900 dark:text-white">{property.quarto}</span>
+                                                <span className="text-[10px] uppercase font-semibold text-gray-500">Dormitórios</span>
                                             </div>
-                                        )}
-                                    </div>
-
-                                    <div className="flex flex-col items-center justify-center gap-1 text-gray-600 dark:text-gray-300 bg-gray-50 dark:bg-gray-700/30 p-3 rounded-xl text-center">
-                                        <Ruler className="text-blue-900 dark:text-blue-400" size={24} />
-                                        <div>
-                                            <span className="block font-bold text-lg text-gray-900 dark:text-white">{property.area}</span>
-                                            <span className="text-[10px] uppercase font-semibold text-gray-500">m² Útil</span>
                                         </div>
-                                    </div>
+                                    )}
+
+                                    {(!isLand || property.suites > 0) && (
+                                        <div className="flex flex-col items-center justify-center gap-1 text-gray-600 dark:text-gray-300 bg-gray-50 dark:bg-gray-700/30 p-3 rounded-xl text-center">
+                                            <Bath className="text-blue-900 dark:text-blue-400" size={24} />
+                                            <div>
+                                                <span className="block font-bold text-lg text-gray-900 dark:text-white">{property.suites || 0}</span>
+                                                <span className="text-[10px] uppercase font-semibold text-gray-500">Suítes</span>
+                                            </div>
+                                        </div>
+                                    )}
+
+                                    {(!isLand || property.garagem > 0) && (
+                                        <div className="flex flex-col items-center justify-center gap-1 text-gray-600 dark:text-gray-300 bg-gray-50 dark:bg-gray-700/30 p-3 rounded-xl text-center relative group">
+                                            <Car className="text-blue-900 dark:text-blue-400" size={24} />
+                                            <div>
+                                                <span className="block font-bold text-lg text-gray-900 dark:text-white">{property.garagem}</span>
+                                                <span className="text-[10px] uppercase font-semibold text-gray-500">Vagas</span>
+                                            </div>
+                                            {(property.vagasCobertas > 0 || property.vagasDescobertas > 0 || property.vagasSubsolo) && (
+                                                <div className="absolute bottom-full mb-2 bg-gray-900 text-white text-xs p-2 rounded shadow-lg opacity-0 group-hover:opacity-100 transition-opacity w-max z-10 pointer-events-none">
+                                                    {property.vagasCobertas ? `${property.vagasCobertas} Cobertas ` : ''}
+                                                    {property.vagasDescobertas ? `| ${property.vagasDescobertas} Descobertas ` : ''}
+                                                    {property.vagasSubsolo ? '| Subsolo' : ''}
+                                                </div>
+                                            )}
+                                        </div>
+                                    )}
+
+                                    {(!isLand || property.area > 0) && (
+                                        <div className="flex flex-col items-center justify-center gap-1 text-gray-600 dark:text-gray-300 bg-gray-50 dark:bg-gray-700/30 p-3 rounded-xl text-center">
+                                            <Ruler className="text-blue-900 dark:text-blue-400" size={24} />
+                                            <div>
+                                                <span className="block font-bold text-lg text-gray-900 dark:text-white">{property.area}</span>
+                                                <span className="text-[10px] uppercase font-semibold text-gray-500">m² Útil</span>
+                                            </div>
+                                        </div>
+                                    )}
 
                                     <div className="flex flex-col items-center justify-center gap-1 text-gray-600 dark:text-gray-300 bg-gray-50 dark:bg-gray-700/30 p-3 rounded-xl text-center">
                                         <Maximize className="text-blue-900 dark:text-blue-400" size={24} />
