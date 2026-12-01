@@ -5,6 +5,7 @@ import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
 import { PropertyDetailsClient } from "@/components/PropertyDetailsClient";
 import { cache } from "react"; // OTIMIZAÇÃO: Importação do cache
+import { getWatermarkedImage, parseFotos } from "@/lib/utils";
 
 // OTIMIZAÇÃO: Cache da requisição para evitar duplicidade de query (Metadata + Page)
 // O Next.js deduplica automaticamente chamadas com a mesma entrada dentro do ciclo de renderização
@@ -32,8 +33,10 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 
     if (!property) return { title: "Imóvel não encontrado" };
 
-    const capa = property.fotos ? property.fotos.split(";")[0] : "";
     const preco = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(Number(property.preco));
+    // Foto do Cloudinary vira JPEG 1200x630 leve (com marca d'água). Sem ela, vale o opengraph-image.tsx.
+    const capa = parseFotos(property.fotos)[0];
+    const ogImage = capa?.includes("cloudinary.com") ? getWatermarkedImage(capa, "og") : null;
 
     return {
         title: `${property.titulo} | Imobiliária MVP`,
@@ -41,7 +44,8 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
         openGraph: {
             title: property.titulo,
             description: `Oportunidade em ${property.cidade}: ${preco}`,
-            images: capa ? [capa] : [],
+            // Sem `images`, o Next usa o opengraph-image.tsx desta rota.
+            ...(ogImage && { images: [{ url: ogImage, width: 1200, height: 630, type: "image/jpeg" }] }),
         },
     };
 }
@@ -69,6 +73,7 @@ export default async function PropertyPage({ params }: { params: Promise<{ id: s
         banheiro: true,
         garagem: true,
         area: true,
+        areaTerreno: true,
         fotos: true,
         status: true,
         finalidade: true,

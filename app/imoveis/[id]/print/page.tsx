@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
+import { parseFotos } from "@/lib/utils";
 import {
     MapPin, Bed, Bath, Car, Ruler,
     Building2, Phone, Mail, Globe, Shield
@@ -33,7 +34,7 @@ export default async function PrintPropertyPage({ params }: { params: Promise<{ 
 
     if (!property) return notFound();
 
-    const fotos = property.fotos ? property.fotos.split(";") : [];
+    const fotos = parseFotos(property.fotos);
     // Gera um array fixo de 6 imagens (preenchendo com as existentes ou mantendo vazio)
     const gridPhotos = Array.from({ length: 6 }).map((_, i) => fotos[i] || null);
 

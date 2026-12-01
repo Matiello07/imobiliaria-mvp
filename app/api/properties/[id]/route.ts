@@ -12,14 +12,29 @@ export async function GET(
         const { id } = await params;
         const property = await prisma.property.findUnique({
             where: { id },
-            include: { corretor: { select: { name: true, email: true } } },
+            include: { corretor: { select: { name: true } } },
         });
 
         if (!property) {
             return NextResponse.json({ error: "Imóvel não encontrado" }, { status: 404 });
         }
 
-        return NextResponse.json(property);
+        // Equipe autenticada (tela de edição) recebe o registro completo
+        const session = await getServerSession(authOptions);
+        if (session) {
+            return NextResponse.json(property);
+        }
+
+        // Resposta pública: sem dado interno e sem endereço quando o anúncio o oculta
+        const publicProperty: Partial<typeof property> = { ...property };
+        delete publicProperty.tipoContrato;
+        if (!property.displayAddress) {
+            delete publicProperty.endereco;
+            delete publicProperty.latitude;
+            delete publicProperty.longitude;
+        }
+
+        return NextResponse.json(publicProperty);
     } catch (error) {
         return NextResponse.json({ error: "Erro interno" }, { status: 500 });
     }

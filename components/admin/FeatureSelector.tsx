@@ -40,14 +40,14 @@ export function FeatureSelector({ selectedFeatures, onChange }: FeatureSelectorP
                         <h3 className="text-sm font-bold text-gray-900 dark:text-white uppercase tracking-wider mb-3 border-l-4 border-[#eaca42] pl-3">
                             {group.category}
                         </h3>
-                        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
                             {group.features.map((feature) => {
                                 const isSelected = selectedFeatures.includes(feature);
                                 return (
                                     <label
                                         key={feature}
                                         className={`
-                                            flex items-center space-x-2 cursor-pointer p-2.5 rounded-lg border transition-all duration-200
+                                            flex items-center space-x-2 min-w-0 cursor-pointer p-2.5 rounded-lg border transition-all duration-200
                                             ${isSelected
                                                 ? "bg-blue-50 border-blue-200 dark:bg-blue-900/20 dark:border-blue-800"
                                                 : "bg-white border-gray-200 hover:bg-gray-50 dark:bg-gray-800 dark:border-gray-700 dark:hover:bg-gray-700"
@@ -75,7 +75,7 @@ export function FeatureSelector({ selectedFeatures, onChange }: FeatureSelectorP
                                                 )}
                                             </div>
                                         </div>
-                                        <span className={`text-sm select-none leading-tight ${isSelected ? "font-medium text-gray-900 dark:text-white" : "text-gray-600 dark:text-gray-300"}`}>
+                                        <span className={`min-w-0 break-words text-sm select-none leading-tight${isSelected ? "font-medium text-gray-900 dark:text-white" : "text-gray-600 dark:text-gray-300"}`}>
                                             {feature}
                                         </span>
                                     </label>

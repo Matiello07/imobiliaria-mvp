@@ -20,6 +20,7 @@ import { toast, Toaster } from "react-hot-toast";
 
 // Module Imports
 import { ImageUpload } from "@/components/ImageUpload";
+import { parseFotos } from "@/lib/utils";
 import { FeatureSelector } from "@/components/admin/FeatureSelector";
 import { LocationSection } from "./property/LocationSection";
 import { useDraftStorage } from "./property/useDraftStorage";
@@ -118,7 +119,7 @@ export function PropertyForm({
         fotos: initialData?.fotos
             ? Array.isArray(initialData.fotos)
                 ? initialData.fotos
-                : String(initialData.fotos).split(";")
+                : parseFotos(String(initialData.fotos))
             : [],
 
         // Fixing features similarly
